@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Westmanstown – Full Class Timetable</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f4f5f7; color: #1a1a2e; display: flex; flex-direction: column; min-height: 100vh; }
+  header { background: #1a1a2e; color: #fff; padding: 20px 28px; flex-shrink: 0; }
+  header h1 { font-size: 1.5rem; font-weight: 700; }
+  header p { margin-top: 4px; font-size: 0.82rem; opacity: 0.65; }
+
+  /* Type toggles */
+  .type-bar { display: flex; gap: 10px; padding: 14px 28px; background: #fff; border-bottom: 1px solid #e0e0e0; align-items: center; flex-shrink: 0; }
+  .type-bar span { font-size: 0.78rem; font-weight: 600; color: #888; text-transform: uppercase; letter-spacing: 0.05em; margin-right: 4px; }
+  .toggle-btn { display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px; border-radius: 20px; border: 2px solid transparent; cursor: pointer; font-size: 0.82rem; font-weight: 700; user-select: none; transition: all 0.18s; }
+  .toggle-btn .dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+  .toggle-live { background: #dbeafe; color: #1d4ed8; border-color: #2563eb; }
+  .toggle-live .dot { background: #2563eb; }
+  .toggle-live.off { background: #f1f5f9; color: #94a3b8; border-color: #cbd5e1; }
+  .toggle-live.off .dot { background: #cbd5e1; }
+  .toggle-virtual { background: #ede9fe; color: #6d28d9; border-color: #7c3aed; }
+  .toggle-virtual .dot { background: #7c3aed; }
+  .toggle-virtual.off { background: #f1f5f9; color: #94a3b8; border-color: #cbd5e1; }
+  .toggle-virtual.off .dot { background: #cbd5e1; }
+
+  /* Day tabs */
+  .day-tabs { display: flex; padding: 0 28px; background: #fff; border-bottom: 1px solid #e0e0e0; flex-wrap: wrap; flex-shrink: 0; }
+  .day-tab { padding: 11px 16px; cursor: pointer; font-size: 0.85rem; font-weight: 600; color: #666; border-bottom: 3px solid transparent; transition: all 0.18s; }
+  .day-tab:hover { color: #1a1a2e; }
+  .day-tab.active { color: #2563eb; border-bottom-color: #2563eb; }
+
+  /* Main layout */
+  .main { display: flex; flex: 1; overflow: hidden; }
+
+  /* Sidebar */
+  .sidebar { width: 220px; flex-shrink: 0; background: #fff; border-right: 1px solid #e0e0e0; overflow-y: auto; padding: 16px 0; }
+  .sidebar-title { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #888; padding: 0 16px 10px; display: flex; justify-content: space-between; align-items: center; }
+  .sidebar-title span { display: flex; gap: 10px; }
+  .sidebar-title button { font-size: 0.7rem; font-weight: 600; color: #2563eb; background: none; border: none; cursor: pointer; padding: 0; }
+  .sidebar-title button:hover { text-decoration: underline; }
+  .filter-item { display: flex; align-items: center; gap: 9px; padding: 5px 16px; cursor: pointer; font-size: 0.82rem; color: #333; border-radius: 0; transition: background 0.12s; }
+  .filter-item:hover { background: #f5f7ff; }
+  .filter-item input[type=checkbox] { width: 14px; height: 14px; accent-color: #2563eb; cursor: pointer; flex-shrink: 0; }
+  .filter-item label { cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .filter-item.dimmed label { color: #bbb; }
+
+  /* Content */
+  .content { flex: 1; overflow-y: auto; padding: 20px 24px; }
+  .day-panel { display: none; }
+  .day-panel.active { display: block; }
+
+  table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+  thead { background: #1a1a2e; color: #fff; }
+  thead th { padding: 11px 14px; text-align: left; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; }
+  tbody tr { border-bottom: 1px solid #f0f0f0; transition: background 0.12s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: #f8f9ff; }
+  tbody tr.hidden { display: none; }
+  tbody tr.highlight-green { background: #dcfce7 !important; }
+  tbody tr.highlight-yellow { background: #fef9c3 !important; }
+  tbody tr.highlight-red { background: #fee2e2 !important; }
+  td { padding: 10px 14px; font-size: 0.86rem; vertical-align: middle; }
+  .time { font-weight: 700; color: #1a1a2e; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .class-name { font-weight: 600; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+  .pill-live { background: #dbeafe; color: #1d4ed8; }
+  .pill-virtual { background: #ede9fe; color: #6d28d9; }
+  .dur { color: #666; }
+  .studio { color: #555; font-size: 0.8rem; }
+
+  .no-results { text-align: center; padding: 40px; color: #aaa; font-size: 0.9rem; display: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Westmanstown – Full Class Timetable</h1>
+  <p>Live classes (updated 27 Apr 2026) &amp; Virtual classes (updated 13 Apr 2026) · Combined &amp; sorted by time</p>
+</header>
+
+<div class="type-bar">
+  <span>Show:</span>
+  <div class="toggle-btn toggle-live" id="toggleLive" onclick="toggleType('live')">
+    <span class="dot"></span> Live
+  </div>
+  <div class="toggle-btn toggle-virtual" id="toggleVirtual" onclick="toggleType('virtual')">
+    <span class="dot"></span> Virtual
+  </div>
+</div>
+
+<div class="day-tabs">
+  <div class="day-tab active" onclick="show('mon',this)">Monday</div>
+  <div class="day-tab" onclick="show('tue',this)">Tuesday</div>
+  <div class="day-tab" onclick="show('wed',this)">Wednesday</div>
+  <div class="day-tab" onclick="show('thu',this)">Thursday</div>
+  <div class="day-tab" onclick="show('fri',this)">Friday</div>
+  <div class="day-tab" onclick="show('sat',this)">Saturday</div>
+  <div class="day-tab" onclick="show('sun',this)">Sunday</div>
+</div>
+
+<div class="main">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-title">
+      Classes
+      <span>
+        <button onclick="selectAll(true)">All</button>
+        <button onclick="selectAll(false)">Clear</button>
+      </span>
+    </div>
+    <div id="classFilters"></div>
+  </div>
+
+  <!-- Timetable -->
+  <div class="content">
+
+<!-- MONDAY -->
+<div class="day-panel active" id="mon">
+<table>
+<thead><tr><th>Time</th><th>Class</th><th>Type</th><th>Dur (min)</th><th>Studio</th></tr></thead>
+<tbody>
+<tr data-type="live" data-class="Conquer"><td class="time">06:15</td><td class="class-name">Conquer</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">C&amp;C Studio</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">06:15</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="Bodypump"><td class="time">06:15</td><td class="class-name">Bodypump</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Gravity Strength"><td class="time">07:15</td><td class="class-name">Gravity Strength</td><td><span class="pill pill-live">Live</span></td><td class="dur">40</td><td class="studio">Gravity Studio</td></tr>
+<tr data-type="virtual" data-class="Bodycombat"><td class="time">07:15</td><td class="class-name">Bodycombat</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="RPM"><td class="time">07:15</td><td class="class-name">RPM</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="Bodypump"><td class="time">08:00</td><td class="class-name">Bodypump</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">08:00</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="Yoga Hatha"><td class="time">09:00</td><td class="class-name">YOGA HATHAᴸᴹ</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Ceremony"><td class="time">09:00</td><td class="class-name">Ceremony</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">C&amp;C Studio</td></tr>
+<tr data-type="live" data-class="Gravity Strength"><td class="time">09:00</td><td class="class-name">Gravity Strength</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">Gravity Studio</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">09:00</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="Gravity Strength"><td class="time">09:40</td><td class="class-name">Gravity Strength</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">Gravity Studio</td></tr>
+<tr data-type="live" data-class="BodyPump"><td class="time">09:45</td><td class="class-name">BodyPump</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Aqua Fit"><td class="time">10:00</td><td class="class-name">Aqua Fit</td><td><span class="pill pill-live">Live</span></td><td class="dur">40</td><td class="studio">Pool</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">10:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="The Trip"><td class="time">10:45</td><td class="class-name">The TRIP</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="Attack/Combat Mix"><td class="time">10:45</td><td class="class-name">Attack/Combat Mix</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Conquer"><td class="time">11:00</td><td class="class-name">Conquer</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">C&amp;C Studio</td></tr>
+<tr data-type="live" data-class="BodyBalance"><td class="time">11:45</td><td class="class-name">BodyBalance</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Aqua Fit"><td class="time">12:00</td><td class="class-name">Aqua Fit</td><td><span class="pill pill-live">Live</span></td><td class="dur">40</td><td class="studio">Pool</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">12:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="Ceremony"><td class="time">13:00</td><td class="class-name">Ceremony</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">C&amp;C Studio</td></tr>
+<tr data-type="live" data-class="BodyPump Heavy"><td class="time">13:00</td><td class="class-name">BodyPump Heavy</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">13:00</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">14:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="Bodypump"><td class="time">14:00</td><td class="class-name">Bodypump</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="RPM"><td class="time">15:00</td><td class="class-name">RPM</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="BodyBalance"><td class="time">15:00</td><td class="class-name">Bodybalance</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">16:00</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="BodyAttack"><td class="time">16:00</td><td class="class-name">Bodyattack</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="COREᴸᴹ"><td class="time">17:00</td><td class="class-name">COREᴸᴹ</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">17:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="Gravity Pilates"><td class="time">17:10</td><td class="class-name">Gravity Pilates</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">Gravity Studio</td></tr>
+<tr data-type="live" data-class="Ceremony"><td class="time">17:15</td><td class="class-name">Ceremony</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">C&amp;C Studio</td></tr>
+<tr data-type="live" data-class="Gravity Pilates"><td class="time">17:50</td><td class="class-name">Gravity Pilates</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">Gravity Studio</td></tr>
+<tr data-type="live" data-class="Strength Development"><td class="time">18:15</td><td class="class-name">Strength Development</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="The Trip"><td class="time">18:15</td><td class="class-name">The TRIP</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="Gravity Strength"><td class="time">18:30</td><td class="class-name">Gravity Strength</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">Gravity Studio</td></tr>
+<tr data-type="live" data-class="Gravity Strength"><td class="time">19:10</td><td class="class-name">Gravity Strength</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">Gravity Studio</td></tr>
+<tr data-type="live" data-class="Conquer"><td class="time">19:15</td><td class="class-name">Conquer</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">C&amp;C Studio</td></tr>
+<tr data-type="live" data-class="Yoga"><td class="time">19:15</td><td class="class-name">Yoga</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">19:15</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">20:00</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="Yin Yoga"><td class="time">20:15</td><td class="class-name">Yin Yoga</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="RPM"><td class="time">21:00</td><td class="class-name">RPM</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- TUESDAY -->
+<div class="day-panel" id="tue">
+<table>
+<thead><tr><th>Time</th><th>Class</th><th>Type</th><th>Dur (min)</th><th>Studio</th></tr></thead>
+<tbody>
+<tr data-type="live" data-class="Strength Development"><td class="time">06:15</td><td class="class-name">Strength Development</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="RPM"><td class="time">06:15</td><td class="class-name">RPM</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="SHAPESᴸᴹ"><td class="time">07:10</td><td class="class-name">SHAPESᴸᴹ</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="RPM"><td class="time">07:10</td><td class="class-name">RPM</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="Ceremony"><td class="time">07:15</td><td class="class-name">Ceremony</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">C&amp;C Studio</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">08:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="Bodypump"><td class="time">08:00</td><td class="class-name">Bodypump</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Conquer"><td class="time">09:00</td><td class="class-name">Conquer</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">C&amp;C Studio</td></tr>
+<tr data-type="live" data-class="COREᴸᴹ"><td class="time">09:00</td><td class="class-name">COREᴸᴹ</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Gravity Pilates"><td class="time">09:00</td><td class="class-name">Gravity Pilates</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">Gravity Studio</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">09:00</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="Gravity Pilates"><td class="time">09:40</td><td class="class-name">Gravity Pilates</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">Gravity Studio</td></tr>
+<tr data-type="live" data-class="Strength Development"><td class="time">09:45</td><td class="class-name">Strength Development</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">10:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="Sprint"><td class="time">10:45</td><td class="class-name">Sprint</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">Cycle</td></tr>
+<tr data-type="live" data-class="BodyCombat"><td class="time">10:45</td><td class="class-name">BodyCombat</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Pilates"><td class="time">11:30</td><td class="class-name">Pilates</td><td><span class="pill pill-live">Live</span></td><td class="dur">60</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Aqua Fit"><td class="time">12:00</td><td class="class-name">Aqua Fit</td><td><span class="pill pill-live">Live</span></td><td class="dur">40</td><td class="studio">Pool</td></tr>
+<tr data-type="live" data-class="Conquer"><td class="time">12:00</td><td class="class-name">Conquer</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">C&amp;C Studio</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">12:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="BREATHᴸᴹ"><td class="time">12:40</td><td class="class-name">BREATHᴸᴹ</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="The Trip"><td class="time">13:00</td><td class="class-name">The TRIP</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">Cycle</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">14:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="BodyBalance"><td class="time">14:00</td><td class="class-name">Bodybalance</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="RPM"><td class="time">15:00</td><td class="class-name">RPM</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="COREᴸᴹ"><td class="time">15:00</td><td class="class-name">COREᴸᴹ</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Family BoxFit Intro"><td class="time">16:00</td><td class="class-name">Family BoxFit Intro</td><td><span class="pill pill-live">Live</span></td><td class="dur">15</td><td class="studio">C&amp;C Studio</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">16:00</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="Bodypump"><td class="time">16:00</td><td class="class-name">Bodypump</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Family BoxFit"><td class="time">16:15</td><td class="class-name">Family BoxFit</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">C&amp;C Studio</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">17:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="Gravity Strength"><td class="time">17:15</td><td class="class-name">Gravity Strength</td><td><span class="pill pill-live">Live</span></td><td class="dur">40</td><td class="studio">Gravity Studio</td></tr>
+<tr data-type="live" data-class="SHAPESᴸᴹ"><td class="time">17:30</td><td class="class-name">SHAPESᴸᴹ</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="RPM"><td class="time">18:00</td><td class="class-name">RPM</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="Gravity Pilates"><td class="time">18:15</td><td class="class-name">Gravity Pilates</td><td><span class="pill pill-live">Live</span></td><td class="dur">40</td><td class="studio">Gravity Studio</td></tr>
+<tr data-type="live" data-class="BodyPump"><td class="time">18:15</td><td class="class-name">BodyPump</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Ceremony"><td class="time">18:15</td><td class="class-name">Ceremony</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">C&amp;C Studio</td></tr>
+<tr data-type="live" data-class="BodyCombat"><td class="time">19:15</td><td class="class-name">BodyCombat</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="The Trip"><td class="time">19:15</td><td class="class-name">The TRIP</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">Cycle</td></tr>
+<tr data-type="live" data-class="Aqua Fit"><td class="time">20:00</td><td class="class-name">Aqua Fit</td><td><span class="pill pill-live">Live</span></td><td class="dur">40</td><td class="studio">Pool</td></tr>
+<tr data-type="virtual" data-class="BodyBalance"><td class="time">20:00</td><td class="class-name">Bodybalance</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">20:15</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="RPM"><td class="time">21:00</td><td class="class-name">RPM</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="COREᴸᴹ"><td class="time">21:00</td><td class="class-name">COREᴸᴹ</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- WEDNESDAY -->
+<div class="day-panel" id="wed">
+<table>
+<thead><tr><th>Time</th><th>Class</th><th>Type</th><th>Dur (min)</th><th>Studio</th></tr></thead>
+<tbody>
+<tr data-type="live" data-class="The Trip"><td class="time">06:15</td><td class="class-name">The TRIP</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="Grit"><td class="time">06:15</td><td class="class-name">Grit</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Pilates"><td class="time">07:15</td><td class="class-name">Pilates</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="RPM"><td class="time">07:15</td><td class="class-name">RPM</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">08:15</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="Bodypump"><td class="time">08:15</td><td class="class-name">Bodypump</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Gravity Strength"><td class="time">09:00</td><td class="class-name">Gravity Strength</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">Gravity Studio</td></tr>
+<tr data-type="live" data-class="RPM"><td class="time">09:00</td><td class="class-name">RPM</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="COREᴸᴹ"><td class="time">09:00</td><td class="class-name">COREᴸᴹ</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Gravity Strength"><td class="time">09:40</td><td class="class-name">Gravity Strength</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">Gravity Studio</td></tr>
+<tr data-type="live" data-class="BodyPump Heavy"><td class="time">09:45</td><td class="class-name">BodyPump Heavy</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Aqua Fit"><td class="time">10:00</td><td class="class-name">Aqua Fit</td><td><span class="pill pill-live">Live</span></td><td class="dur">40</td><td class="studio">Pool</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">10:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="The Trip"><td class="time">10:45</td><td class="class-name">The TRIP</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="Bodycombat"><td class="time">10:45</td><td class="class-name">Bodycombat</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Pilates"><td class="time">11:45</td><td class="class-name">Pilates</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Aqua Fit"><td class="time">12:00</td><td class="class-name">Aqua Fit</td><td><span class="pill pill-live">Live</span></td><td class="dur">40</td><td class="studio">Pool</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">12:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="Ceremony"><td class="time">13:00</td><td class="class-name">Ceremony</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">C&amp;C Studio</td></tr>
+<tr data-type="live" data-class="Gravity Pilates"><td class="time">13:00</td><td class="class-name">Gravity Pilates</td><td><span class="pill pill-live">Live</span></td><td class="dur">40</td><td class="studio">Gravity Studio</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">13:00</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="Bodypump"><td class="time">13:00</td><td class="class-name">Bodypump</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">14:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="Bodypump"><td class="time">14:00</td><td class="class-name">Bodypump</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="RPM"><td class="time">15:00</td><td class="class-name">RPM</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="BodyBalance"><td class="time">15:00</td><td class="class-name">Bodybalance</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">16:00</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="BodyAttack"><td class="time">16:00</td><td class="class-name">Bodyattack</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="COREᴸᴹ"><td class="time">16:45</td><td class="class-name">COREᴸᴹ</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">17:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="Gravity Pilates"><td class="time">17:10</td><td class="class-name">Gravity Pilates</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">Gravity Studio</td></tr>
+<tr data-type="live" data-class="BodyBalance"><td class="time">17:30</td><td class="class-name">BodyBalance</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Gravity Pilates"><td class="time">17:50</td><td class="class-name">Gravity Pilates</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">Gravity Studio</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">18:00</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="BodyPump Heavy"><td class="time">18:10</td><td class="class-name">BodyPump Heavy</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Gravity Strength"><td class="time">18:30</td><td class="class-name">Gravity Strength</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">Gravity Studio</td></tr>
+<tr data-type="live" data-class="BodyAttack"><td class="time">18:50</td><td class="class-name">BodyAttack</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="The Trip"><td class="time">19:00</td><td class="class-name">The TRIP</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="Gravity Strength"><td class="time">19:10</td><td class="class-name">Gravity Strength</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">Gravity Studio</td></tr>
+<tr data-type="live" data-class="Pilates"><td class="time">19:30</td><td class="class-name">Pilates</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Conquer"><td class="time">19:35</td><td class="class-name">Conquer</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">C&amp;C Studio</td></tr>
+<tr data-type="virtual" data-class="RPM"><td class="time">20:00</td><td class="class-name">RPM</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="Yoga Yin"><td class="time">20:25</td><td class="class-name">YOGA YINᴸᴹ</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">21:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- THURSDAY -->
+<div class="day-panel" id="thu">
+<table>
+<thead><tr><th>Time</th><th>Class</th><th>Type</th><th>Dur (min)</th><th>Studio</th></tr></thead>
+<tbody>
+<tr data-type="live" data-class="Sprint"><td class="time">06:15</td><td class="class-name">Sprint</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="Bodypump"><td class="time">06:15</td><td class="class-name">Bodypump</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Conquer"><td class="time">07:00</td><td class="class-name">Conquer</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">C&amp;C Studio</td></tr>
+<tr data-type="virtual" data-class="COREᴸᴹ"><td class="time">07:15</td><td class="class-name">COREᴸᴹ</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">07:15</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="Bodypump"><td class="time">08:00</td><td class="class-name">Bodypump</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="RPM"><td class="time">08:15</td><td class="class-name">RPM</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="Ceremony"><td class="time">09:00</td><td class="class-name">Ceremony</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">C&amp;C Studio</td></tr>
+<tr data-type="live" data-class="BodyPump"><td class="time">09:00</td><td class="class-name">BodyPump</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Gravity Pilates"><td class="time">09:00</td><td class="class-name">Gravity Pilates</td><td><span class="pill pill-live">Live</span></td><td class="dur">40</td><td class="studio">Gravity Studio</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">09:00</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="SHAPESᴸᴹ"><td class="time">09:40</td><td class="class-name">SHAPESᴸᴹ</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">10:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="BodyAttack"><td class="time">10:20</td><td class="class-name">BodyAttack</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="The Trip"><td class="time">10:45</td><td class="class-name">The TRIP</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="Yoga"><td class="time">11:00</td><td class="class-name">Yoga</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Conquer"><td class="time">11:40</td><td class="class-name">Conquer</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">C&amp;C Studio</td></tr>
+<tr data-type="live" data-class="Yoga"><td class="time">12:00</td><td class="class-name">Yoga</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Aqua Fit"><td class="time">12:00</td><td class="class-name">Aqua Fit</td><td><span class="pill pill-live">Live</span></td><td class="dur">40</td><td class="studio">Pool</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">12:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="Strength Development"><td class="time">13:00</td><td class="class-name">Strength Development</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">13:00</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">14:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="Bodypump"><td class="time">14:00</td><td class="class-name">Bodypump</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="RPM"><td class="time">15:00</td><td class="class-name">RPM</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="Grit"><td class="time">15:00</td><td class="class-name">Grit</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Family Circuits Intro"><td class="time">16:00</td><td class="class-name">Family Circuits Intro</td><td><span class="pill pill-live">Live</span></td><td class="dur">15</td><td class="studio">C&amp;C Studio</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">16:00</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="BodyBalance"><td class="time">16:00</td><td class="class-name">Bodybalance</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Family Circuits"><td class="time">16:15</td><td class="class-name">Family Circuits</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">C&amp;C Studio</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">17:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="Conquer"><td class="time">17:15</td><td class="class-name">Conquer</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">C&amp;C Studio</td></tr>
+<tr data-type="live" data-class="Gravity Pilates"><td class="time">17:15</td><td class="class-name">Gravity Pilates</td><td><span class="pill pill-live">Live</span></td><td class="dur">40</td><td class="studio">Gravity Studio</td></tr>
+<tr data-type="live" data-class="COREᴸᴹ"><td class="time">17:30</td><td class="class-name">COREᴸᴹ</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">18:00</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="BodyPump"><td class="time">18:15</td><td class="class-name">Body Pump</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Ceremony"><td class="time">18:15</td><td class="class-name">Ceremony</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">C&amp;C Studio</td></tr>
+<tr data-type="live" data-class="Gravity Strength"><td class="time">18:30</td><td class="class-name">Gravity Strength</td><td><span class="pill pill-live">Live</span></td><td class="dur">40</td><td class="studio">Gravity Studio</td></tr>
+<tr data-type="live" data-class="The Trip"><td class="time">19:15</td><td class="class-name">The TRIP</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="BodyAttack"><td class="time">19:15</td><td class="class-name">Bodyattack</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Aqua Fit"><td class="time">20:00</td><td class="class-name">Aqua Fit</td><td><span class="pill pill-live">Live</span></td><td class="dur">40</td><td class="studio">Pool</td></tr>
+<tr data-type="virtual" data-class="COREᴸᴹ"><td class="time">20:00</td><td class="class-name">COREᴸᴹ</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="RPM"><td class="time">20:15</td><td class="class-name">RPM</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">21:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="BodyBalance"><td class="time">21:00</td><td class="class-name">Bodybalance</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- FRIDAY -->
+<div class="day-panel" id="fri">
+<table>
+<thead><tr><th>Time</th><th>Class</th><th>Type</th><th>Dur (min)</th><th>Studio</th></tr></thead>
+<tbody>
+<tr data-type="live" data-class="Ceremony"><td class="time">06:15</td><td class="class-name">Ceremony</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">C&amp;C Studio</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">06:15</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="Bodypump"><td class="time">06:15</td><td class="class-name">Bodypump</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Yoga Hatha"><td class="time">07:10</td><td class="class-name">Yoga Hatha LM</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Gravity Pilates"><td class="time">07:15</td><td class="class-name">Gravity Pilates</td><td><span class="pill pill-live">Live</span></td><td class="dur">40</td><td class="studio">Gravity Studio</td></tr>
+<tr data-type="virtual" data-class="RPM"><td class="time">07:15</td><td class="class-name">RPM</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="Grit"><td class="time">07:15</td><td class="class-name">Grit</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">08:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="Bodycombat"><td class="time">08:00</td><td class="class-name">Bodycombat</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Gravity Strength"><td class="time">09:00</td><td class="class-name">Gravity Strength</td><td><span class="pill pill-live">Live</span></td><td class="dur">40</td><td class="studio">Gravity Studio</td></tr>
+<tr data-type="live" data-class="BodyAttack"><td class="time">09:00</td><td class="class-name">BodyAttack</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">09:00</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="Strength Development"><td class="time">09:45</td><td class="class-name">Strength Development</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Aqua Fit"><td class="time">10:00</td><td class="class-name">Aqua Fit</td><td><span class="pill pill-live">Live</span></td><td class="dur">40</td><td class="studio">Pool</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">10:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="The Trip"><td class="time">10:45</td><td class="class-name">The TRIP</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="Conquer"><td class="time">10:45</td><td class="class-name">Conquer</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">C&amp;C Studio</td></tr>
+<tr data-type="virtual" data-class="Bodycombat"><td class="time">11:00</td><td class="class-name">Bodycombat</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="BodyBalance"><td class="time">11:45</td><td class="class-name">BodyBalance</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Aqua Fit"><td class="time">12:00</td><td class="class-name">Aqua Fit</td><td><span class="pill pill-live">Live</span></td><td class="dur">40</td><td class="studio">Pool</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">12:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="SHAPESᴸᴹ"><td class="time">13:00</td><td class="class-name">SHAPESᴸᴹ</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">13:00</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">14:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="Bodypump"><td class="time">14:00</td><td class="class-name">Bodypump</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="RPM"><td class="time">15:00</td><td class="class-name">RPM</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="COREᴸᴹ"><td class="time">15:00</td><td class="class-name">COREᴸᴹ</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Ceremony"><td class="time">16:00</td><td class="class-name">Ceremony</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">C&amp;C Studio</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">16:00</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="BodyBalance"><td class="time">16:00</td><td class="class-name">Bodybalance</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">17:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="Sprint"><td class="time">17:30</td><td class="class-name">Sprint</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="BREATHᴸᴹ"><td class="time">17:30</td><td class="class-name">BREATHᴸᴹ</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="live" data-class="Strength Development"><td class="time">18:15</td><td class="class-name">Strength Development</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="RPM"><td class="time">18:15</td><td class="class-name">RPM</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="live" data-class="Pilates"><td class="time">19:15</td><td class="class-name">Pilates</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">19:15</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="RPM"><td class="time">20:00</td><td class="class-name">RPM</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">21:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle Studio</td></tr>
+<tr data-type="virtual" data-class="BodyBalance"><td class="time">21:00</td><td class="class-name">Bodybalance</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills Studio</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- SATURDAY -->
+<div class="day-panel" id="sat">
+<table>
+<thead><tr><th>Time</th><th>Class</th><th>Type</th><th>Dur (min)</th><th>Studio</th></tr></thead>
+<tbody>
+<tr data-type="virtual" data-class="COREᴸᴹ"><td class="time">08:15</td><td class="class-name">COREᴸᴹ</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">08:15</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle</td></tr>
+<tr data-type="live" data-class="BodyPump Heavy"><td class="time">09:00</td><td class="class-name">Bodypump Heavy</td><td><span class="pill pill-live">Live</span></td><td class="dur">60</td><td class="studio">LesMills</td></tr>
+<tr data-type="virtual" data-class="RPM"><td class="time">09:00</td><td class="class-name">RPM</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">10:00</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle</td></tr>
+<tr data-type="live" data-class="COREᴸᴹ"><td class="time">10:15</td><td class="class-name">COREᴸᴹ</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">LesMills</td></tr>
+<tr data-type="live" data-class="Conquer"><td class="time">10:15</td><td class="class-name">Conquer</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">C&amp;C Studio</td></tr>
+<tr data-type="live" data-class="The Trip"><td class="time">11:00</td><td class="class-name">The TRIP</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">Cycle</td></tr>
+<tr data-type="live" data-class="Yoga"><td class="time">11:00</td><td class="class-name">Yoga</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">LesMills</td></tr>
+<tr data-type="live" data-class="Yoga"><td class="time">12:00</td><td class="class-name">Yoga</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">LesMills</td></tr>
+<tr data-type="live" data-class="Ceremony"><td class="time">12:00</td><td class="class-name">Ceremony</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">C&amp;C</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">12:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle</td></tr>
+<tr data-type="live" data-class="Gravity Strength"><td class="time">12:50</td><td class="class-name">Gravity Strength</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">Gravity</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">13:00</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle</td></tr>
+<tr data-type="virtual" data-class="Bodypump"><td class="time">13:00</td><td class="class-name">Bodypump</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills</td></tr>
+<tr data-type="live" data-class="Gravity Strength"><td class="time">13:30</td><td class="class-name">Gravity Strength</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">Gravity</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">14:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle</td></tr>
+<tr data-type="virtual" data-class="Bodypump"><td class="time">14:00</td><td class="class-name">Bodypump</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills</td></tr>
+<tr data-type="virtual" data-class="RPM"><td class="time">15:00</td><td class="class-name">RPM</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle</td></tr>
+<tr data-type="virtual" data-class="COREᴸᴹ"><td class="time">15:00</td><td class="class-name">COREᴸᴹ</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills</td></tr>
+<tr data-type="live" data-class="Family Circuit Intro"><td class="time">16:00</td><td class="class-name">Family Circuit Intro</td><td><span class="pill pill-live">Live</span></td><td class="dur">15</td><td class="studio">C&amp;C</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">16:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle</td></tr>
+<tr data-type="virtual" data-class="Bodycombat"><td class="time">16:00</td><td class="class-name">Bodycombat</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills</td></tr>
+<tr data-type="live" data-class="Family Circuit"><td class="time">16:15</td><td class="class-name">Family Circuit</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">C&amp;C</td></tr>
+<tr data-type="virtual" data-class="RPM"><td class="time">17:00</td><td class="class-name">RPM</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle</td></tr>
+<tr data-type="virtual" data-class="BodyBalance"><td class="time">17:00</td><td class="class-name">Bodybalance</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">18:00</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle</td></tr>
+<tr data-type="virtual" data-class="Bodypump"><td class="time">18:00</td><td class="class-name">Bodypump</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">19:00</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle</td></tr>
+<tr data-type="virtual" data-class="BodyAttack"><td class="time">19:00</td><td class="class-name">Bodyattack</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- SUNDAY -->
+<div class="day-panel" id="sun">
+<table>
+<thead><tr><th>Time</th><th>Class</th><th>Type</th><th>Dur (min)</th><th>Studio</th></tr></thead>
+<tbody>
+<tr data-type="virtual" data-class="COREᴸᴹ"><td class="time">08:15</td><td class="class-name">COREᴸᴹ</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">08:15</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle</td></tr>
+<tr data-type="virtual" data-class="RPM"><td class="time">09:00</td><td class="class-name">RPM</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle</td></tr>
+<tr data-type="virtual" data-class="Bodypump"><td class="time">09:00</td><td class="class-name">Bodypump</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills</td></tr>
+<tr data-type="live" data-class="Strength Development"><td class="time">09:45</td><td class="class-name">Strength Development</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">LesMills</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">10:00</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle</td></tr>
+<tr data-type="live" data-class="COREᴸᴹ"><td class="time">10:45</td><td class="class-name">COREᴸᴹ</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">LesMills</td></tr>
+<tr data-type="live" data-class="RPM"><td class="time">11:30</td><td class="class-name">RPM</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">Cycle</td></tr>
+<tr data-type="virtual" data-class="BodyBalance"><td class="time">11:30</td><td class="class-name">Bodybalance</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills</td></tr>
+<tr data-type="virtual" data-class="COREᴸᴹ"><td class="time">12:30</td><td class="class-name">Core</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills</td></tr>
+<tr data-type="live" data-class="Gravity Strength"><td class="time">12:50</td><td class="class-name">Gravity Strength</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">Gravity</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">13:00</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle</td></tr>
+<tr data-type="virtual" data-class="BodyAttack"><td class="time">13:15</td><td class="class-name">Bodyattack</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills</td></tr>
+<tr data-type="live" data-class="Gravity Strength"><td class="time">13:30</td><td class="class-name">Gravity Strength</td><td><span class="pill pill-live">Live</span></td><td class="dur">30</td><td class="studio">Gravity</td></tr>
+<tr data-type="virtual" data-class="Bodypump"><td class="time">14:00</td><td class="class-name">Bodypump</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">14:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle</td></tr>
+<tr data-type="virtual" data-class="RPM"><td class="time">15:00</td><td class="class-name">RPM</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle</td></tr>
+<tr data-type="virtual" data-class="BodyBalance"><td class="time">15:00</td><td class="class-name">Bodybalance</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills</td></tr>
+<tr data-type="live" data-class="Family BoxFit Intro"><td class="time">16:00</td><td class="class-name">Family BoxFit Intro</td><td><span class="pill pill-live">Live</span></td><td class="dur">15</td><td class="studio">C&amp;C</td></tr>
+<tr data-type="virtual" data-class="Sprint"><td class="time">16:00</td><td class="class-name">Sprint</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">Cycle</td></tr>
+<tr data-type="virtual" data-class="COREᴸᴹ"><td class="time">16:00</td><td class="class-name">COREᴸᴹ</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills</td></tr>
+<tr data-type="live" data-class="Family BoxFit"><td class="time">16:15</td><td class="class-name">Family BoxFit</td><td><span class="pill pill-live">Live</span></td><td class="dur">45</td><td class="studio">C&amp;C</td></tr>
+<tr data-type="virtual" data-class="RPM"><td class="time">17:00</td><td class="class-name">RPM</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle</td></tr>
+<tr data-type="virtual" data-class="Grit"><td class="time">17:00</td><td class="class-name">Grit</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">18:00</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle</td></tr>
+<tr data-type="virtual" data-class="Bodypump"><td class="time">18:00</td><td class="class-name">Bodypump</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">LesMills</td></tr>
+<tr data-type="virtual" data-class="The Trip"><td class="time">19:00</td><td class="class-name">The Trip</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">45</td><td class="studio">Cycle</td></tr>
+<tr data-type="virtual" data-class="Bodycombat"><td class="time">19:00</td><td class="class-name">Bodycombat</td><td><span class="pill pill-virtual">Virtual</span></td><td class="dur">30</td><td class="studio">LesMills</td></tr>
+</tbody>
+</table>
+</div>
+
+  </div><!-- end .content -->
+</div><!-- end .main -->
+
+<script>
+// --- State ---
+const typeState = { live: true, virtual: true };
+const classState = {};
+
+// --- Build class list from all rows ---
+function buildClassList() {
+  const allClasses = new Set();
+  document.querySelectorAll('tr[data-class]').forEach(r => allClasses.add(r.dataset.class));
+  const sorted = Array.from(allClasses).sort();
+  const container = document.getElementById('classFilters');
+  sorted.forEach(cls => {
+    classState[cls] = true;
+    const item = document.createElement('div');
+    item.className = 'filter-item';
+    item.id = 'fi-' + CSS.escape(cls);
+    item.innerHTML = `<input type="checkbox" id="cb-${CSS.escape(cls)}" checked><label for="cb-${CSS.escape(cls)}">${cls}</label>`;
+    item.querySelector('input').addEventListener('change', e => {
+      classState[cls] = e.target.checked;
+      item.classList.toggle('dimmed', !e.target.checked);
+      applyFilters();
+    });
+    container.appendChild(item);
+  });
+}
+
+// --- Apply all filters ---
+function applyFilters() {
+  document.querySelectorAll('tr[data-class]').forEach(row => {
+    const typeOk = typeState[row.dataset.type];
+    const classOk = classState[row.dataset.class];
+    row.classList.toggle('hidden', !typeOk || !classOk);
+  });
+}
+
+// --- Type toggles ---
+function toggleType(type) {
+  typeState[type] = !typeState[type];
+  const btn = document.getElementById(type === 'live' ? 'toggleLive' : 'toggleVirtual');
+  btn.classList.toggle('off', !typeState[type]);
+  applyFilters();
+}
+
+// --- Select all classes ---
+function selectAll(val) {
+  Object.keys(classState).forEach(cls => {
+    classState[cls] = val;
+    const cb = document.getElementById('cb-' + CSS.escape(cls));
+    const fi = document.getElementById('fi-' + CSS.escape(cls));
+    if (cb) cb.checked = val;
+    if (fi) fi.classList.toggle('dimmed', !val);
+  });
+  applyFilters();
+}
+
+// --- Day tabs ---
+function show(id, tab) {
+  document.querySelectorAll('.day-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.day-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  tab.classList.add('active');
+}
+
+// --- Row highlight cycling ---
+const highlightCycle = [null, 'highlight-green', 'highlight-yellow', 'highlight-red'];
+document.querySelectorAll('tbody').forEach(tbody => {
+  tbody.addEventListener('click', e => {
+    const row = e.target.closest('tr[data-class]');
+    if (!row) return;
+    const current = highlightCycle.findIndex(c => c && row.classList.contains(c));
+    highlightCycle.forEach(c => { if (c) row.classList.remove(c); });
+    const nextIndex = current === -1 ? 1 : (current + 1) % highlightCycle.length;
+    const next = highlightCycle[nextIndex];
+    if (next) row.classList.add(next);
+  });
+});
+
+// --- Init ---
+buildClassList();
+</script>
+</body>
+</html>
